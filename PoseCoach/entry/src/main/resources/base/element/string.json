@@ -1,0 +1,7 @@
+{
+  "string": [
+    { "name": "app_name", "value": "姿态教练" },
+    { "name": "module_desc", "value": "AI 运动姿态教练" },
+    { "name": "ability_desc", "value": "上传运动视频，获取动作诊断与改进建议" }
+  ]
+}

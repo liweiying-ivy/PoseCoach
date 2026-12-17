@@ -1,0 +1,6 @@
+{
+  "relayUrl": "https://120.53.24.171/posecoach-relay",
+  "baseUrl": "https://qweapi.com/v1",
+  "model": "gpt-5.6-sol",
+  "apiKey": ""
+}

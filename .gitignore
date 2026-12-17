@@ -1,0 +1,31 @@
+# HarmonyOS / DevEco Studio generated files
+PoseCoach/.hvigor/
+PoseCoach/oh_modules/
+PoseCoach/entry/build/
+PoseCoach/build/
+PoseCoach/.idea/
+**/.DS_Store
+
+# Signing credentials, certificates, and generated packages
+/signing/
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.csr
+*.cer
+*.p7b
+*.hap
+*.app
+*password*.txt
+
+# Local video fixtures, captures, and recordings (third-party media excluded)
+/test-videos/
+/recordings/
+/golf/
+
+# Runtime secrets, local environment files, and quota data
+/relay/.env
+/relay/.env.*
+!/relay/.env.example
+/relay/data/

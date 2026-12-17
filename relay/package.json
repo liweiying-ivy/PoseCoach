@@ -1,0 +1,15 @@
+{
+  "name": "posecoach-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "姿态教练 · 内置教练中转服务（持有厂商 API Key、按设备统计每日免费额度）",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

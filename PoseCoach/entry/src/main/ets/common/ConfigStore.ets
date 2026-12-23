@@ -49,7 +49,7 @@ export interface BuiltinCoachConfig {
 const DEFAULT_BASE_URL = 'https://qweapi.com/v1';
 const DEFAULT_MODEL = 'gpt-5.6-sol';
 /** 内置教练每天免费分析的视频数。 */
-export const FREE_DAILY_LIMIT = 1;
+export const FREE_DAILY_LIMIT = 5;
 
 export class ConfigStore {
   private static pref: preferences.Preferences | null = null;

@@ -8,6 +8,7 @@ PoseCoach/.idea/
 
 # Signing credentials, certificates, and generated packages
 /signing/
+PoseCoach/.sign/
 *.p12
 *.pfx
 *.jks

@@ -8,8 +8,9 @@ import { fileUri } from '@kit.CoreFileKit';
 import { promptAction } from '@kit.ArkUI';
 import { readVideoInfo, sampleFrames, SampledFrame, VideoInfo } from '../analysis/FrameSampler';
 import { createDetector, detectFrame } from '../analysis/SkeletonRunner';
-import { analyzeMotion, AnalysisMetrics, FramePose, metricsToText, sportLabel, actionLabel } from '../analysis/PoseMath';
+import { analyzeMotion, AnalysisMetrics, FramePose, Point, metricsToText, sportLabel, actionLabel } from '../analysis/PoseMath';
 import { requestCoaching, requestRelayCoaching, fallbackReport, CoachReport } from '../analysis/CoachClient';
+import { KeyframeVisual } from '../analysis/VisualCoach';
 import { ConfigStore } from '../common/ConfigStore';
 import { ReportDb } from '../common/ReportDb';
 
@@ -72,15 +73,15 @@ struct AnalyzePage {
   idleView() {
     Column() {
       Column() {
-        Text('选择一段视频').fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary'))
-        Text('从相册里选，或现在拍一段。\n人物全身入镜，镜头尽量固定，10 到 60 秒效果最好。')
+        Text('选一段动作视频').fontSize(20).fontWeight(FontWeight.Medium).fontColor($r('app.color.text_primary'))
+        Text('全身入镜 · 镜头固定 · 10–60 秒')
           .fontSize(13).fontColor($r('app.color.text_secondary')).margin({ top: 8 }).textAlign(TextAlign.Center)
-      }.width('100%').padding(24).backgroundColor($r('app.color.surface')).borderRadius(16).margin({ top: 24 })
+      }.width('100%').padding(24).backgroundColor($r('app.color.surface')).borderRadius(20).margin({ top: 24 })
 
-      Button('从相册选择').width('100%').height(48).margin({ top: 20 })
+      Button('从相册选择').width('100%').height(50).margin({ top: 20 })
         .backgroundColor($r('app.color.accent')).fontColor($r('app.color.on_accent')).fontSize(16)
         .onClick(() => { this.pickVideo(false); })
-      Button('拍摄视频').width('100%').height(48).margin({ top: 12 })
+      Button('拍摄视频').width('100%').height(50).margin({ top: 12 })
         .backgroundColor($r('app.color.surface_alt')).fontColor($r('app.color.text_primary')).fontSize(16)
         .onClick(() => { this.pickVideo(true); })
 
@@ -105,7 +106,7 @@ struct AnalyzePage {
       Text(this.statusText).fontSize(15).fontColor($r('app.color.text_primary')).margin({ top: 20 }).width('100%')
       Progress({ value: this.progress, total: 100, type: ProgressType.Linear })
         .width('100%').height(6).margin({ top: 12 }).color($r('app.color.accent')).style({ strokeWidth: 6 })
-      Text('分析在本机完成骨骼点检测，只把测量数字发给教练模型。').fontSize(12).fontColor($r('app.color.text_secondary'))
+      Text('视频只在本机处理，只发送测量数字。').fontSize(12).fontColor($r('app.color.text_secondary'))
         .margin({ top: 16 }).width('100%')
     }.padding({ left: 20, right: 20 })
   }
@@ -261,7 +262,7 @@ struct AnalyzePage {
       await ConfigStore.init(context);
       const config = await ConfigStore.load();
       const builtin = ConfigStore.builtinConfig();
-      const quotaExhaustedText = '今天的免费 AI 讲解次数（每天 1 个视频）已经用完。可以在「设置」里填写自己的 API Key 继续使用 AI 讲解，或明天再试；本次仍给出设备端测量结果。';
+      const quotaExhaustedText = '今天的免费 AI 讲解次数（每天 5 个视频）已经用完。可以在「设置」里填写自己的 API Key 继续使用，或明天再试；本次仍给出设备端测量结果。';
       let report: CoachReport;
       if (config.apiKey.length > 0) {
         // 用户自己的接口和 Key：不受每日免费次数限制。
@@ -295,7 +296,7 @@ struct AnalyzePage {
           promptAction.showToast({ message: '教练接口调用失败，已显示测量结果' });
         }
       } else {
-        // 本地调试直连：rawfile 里带内置 Key，每天免费 1 个视频在端侧计数（仅调测用，不用于上架包）。
+        // 本地调试直连：rawfile 里带内置 Key，每天免费 5 个视频在端侧计数（仅调测用，不用于上架包）。
         const quota = await ConfigStore.getFreeQuota();
         if (quota.remaining <= 0) {
           report = fallbackReport(metrics, quotaExhaustedText);
@@ -316,9 +317,87 @@ struct AnalyzePage {
         }
       }
 
+      // V2：为每个问题保存一帧关键帧（最多 3 张），并在报告里保存该帧的归一化骨骼点，
+      // 报告页据此叠加骨架、圈出错误关节。
+      this.statusText = '生成纠错画面';
+      const visuals: KeyframeVisual[] = [];
+      const poseByTime = new Map<number, FramePose>();
+      const poseTimeByFrame = new Map<number, number>();
+      for (const p of poses) {
+        poseByTime.set(p.timeMs, p);
+      }
+      for (let i = 0; i < sampled.length; i++) {
+        let nearestTime = -1;
+        let nearestDiff = Number.MAX_VALUE;
+        for (const p of poses) {
+          const diff = Math.abs(p.timeMs - sampled[i].timeMs);
+          if (diff < nearestDiff) {
+            nearestDiff = diff;
+            nearestTime = p.timeMs;
+          }
+        }
+        if (nearestTime >= 0 && nearestDiff <= INTERVAL_MS) {
+          poseTimeByFrame.set(i, nearestTime);
+        }
+      }
+      const defaultTime = metrics.events.length > 0 ? metrics.events[0].timeMs : Math.round(info.durationMs / 2);
+      const targetCount = report.issues.length > 0 ? Math.min(3, report.issues.length) : 1;
+      const usedFrames: number[] = [];
+      for (let k = 0; k < targetCount; k++) {
+        const issueIndex = report.issues.length > 0 ? k : -1;
+        let targetTime = defaultTime;
+        if (issueIndex >= 0) {
+          const issueTime = report.issues[issueIndex].timeMs;
+          if (issueTime >= 0 && issueTime <= info.durationMs) {
+            targetTime = issueTime;
+          } else if (metrics.events.length > 0) {
+            targetTime = metrics.events[Math.min(issueIndex, metrics.events.length - 1)].timeMs;
+          }
+        }
+        let bestIdx = -1;
+        let bestDiff = Number.MAX_VALUE;
+        for (let i = 0; i < sampled.length; i++) {
+          if (usedFrames.indexOf(i) >= 0) {
+            continue;
+          }
+          if (!poseTimeByFrame.has(i) && poseByTime.size > 0) {
+            continue;
+          }
+          const diff = Math.abs(sampled[i].timeMs - targetTime);
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            bestIdx = i;
+          }
+        }
+        if (bestIdx < 0) {
+          for (let i = 0; i < sampled.length; i++) {
+            if (usedFrames.indexOf(i) >= 0) {
+              continue;
+            }
+            const diff = Math.abs(sampled[i].timeMs - targetTime);
+            if (diff < bestDiff) {
+              bestDiff = diff;
+              bestIdx = i;
+            }
+          }
+        }
+        if (bestIdx < 0) {
+          break;
+        }
+        usedFrames.push(bestIdx);
+        const frame = sampled[bestIdx];
+        const nearestPoseTime = poseTimeByFrame.get(bestIdx);
+        const pose = nearestPoseTime !== undefined ? poseByTime.get(nearestPoseTime) : null;
+        const visual = await this.saveKeyframe(clipDir, stamp, k, frame, pose ?? null, issueIndex);
+        if (visual !== null) {
+          visuals.push(visual);
+        }
+      }
+
       const payload = JSON.stringify({
         sport: this.sport, action: this.action, report, metricsText: this.metricsText,
         videoUri: this.videoUri, videoAspect: this.videoAspect, posterUri: this.posterUri,
+        visuals: visuals,
         createdAt: Date.now()
       });
       await ReportDb.init(context);
@@ -336,6 +415,51 @@ struct AnalyzePage {
       for (const f of held) {
         f.pixelMap.release();
       }
+    }
+  }
+
+  /** 把选中的抽帧存成 JPEG 关键帧，并把该帧骨骼点归一化到 0~1。 */
+  private async saveKeyframe(clipDir: string, stamp: number, index: number, frame: SampledFrame,
+    pose: FramePose | null, issueIndex: number): Promise<KeyframeVisual | null> {
+    try {
+      const packer = image.createImagePacker();
+      let buf: ArrayBuffer;
+      try {
+        buf = await packer.packing(frame.pixelMap, { format: 'image/jpeg', quality: 82 });
+      } finally {
+        await packer.release();
+      }
+      const path = `${clipDir}/key_${stamp}_${index}.jpg`;
+      const file = fileIo.openSync(path,
+        fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
+      try {
+        fileIo.writeSync(file.fd, buf);
+      } finally {
+        fileIo.closeSync(file);
+      }
+      const width = frame.width > 0 ? frame.width : 1;
+      const height = frame.height > 0 ? frame.height : 1;
+      const points: Point[] = [];
+      if (pose !== null && pose.points.length >= 17) {
+        for (const p of pose.points) {
+          points.push({
+            x: Math.max(0, Math.min(1, p.x / width)),
+            y: Math.max(0, Math.min(1, p.y / height)),
+            score: p.score
+          });
+        }
+      }
+      return {
+        timeMs: frame.timeMs,
+        imageUri: `file://${path}`,
+        width: width,
+        height: height,
+        points: points,
+        issueIndex: issueIndex
+      };
+    } catch (e) {
+      console.error(`PoseCoach keyframe failed: ${(e as Error).message}`);
+      return null;
     }
   }
 }

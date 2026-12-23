@@ -30,7 +30,7 @@ UPSTREAM_API_KEY='替换为上游服务的 API Key' PORT=8787 DATA_FILE=./data/q
 | `UPSTREAM_BASE_URL` | `https://qweapi.com/v1` | OpenAI 兼容上游 API 根地址 |
 | `UPSTREAM_API_KEY` | 无 | 必填；只保存在服务端 |
 | `UPSTREAM_MODEL` | `gpt-5.6-sol` | 上游模型名 |
-| `DAILY_FREE_LIMIT` | `1` | 每个匿名安装标识的每日免费次数 |
+| `DAILY_FREE_LIMIT` | `5` | 每个匿名安装标识的每日免费分析视频数（默认每天 5 个） |
 | `DATA_FILE` | `./data/quota.json` | 当日额度文件；需持久化并备份 |
 | `UPSTREAM_TIMEOUT_MS` | `90000` | 上游调用超时 |
 | `MAX_REQUESTS_PER_MINUTE_PER_IP` | `30` | 每 IP 每分钟请求上限；设为 `0` 可关闭 |
@@ -45,7 +45,7 @@ UPSTREAM_API_KEY='替换为上游服务的 API Key' PORT=8787 DATA_FILE=./data/q
 
 ### `GET /v1/quota`
 
-查询额度。成功返回 `200 {"quota":{"date":"YYYY-MM-DD","used":0,"limit":1,"remaining":1}}`。
+查询额度。成功返回 `200 {"quota":{"date":"YYYY-MM-DD","used":0,"limit":5,"remaining":5}}`。
 
 ```sh
 curl -sS -H 'X-Device-Id: example-device-0001' https://YOUR_HOST/v1/quota
@@ -63,7 +63,7 @@ curl -sS -H 'X-Device-Id: example-device-0001' https://YOUR_HOST/v1/quota
 }
 ```
 
-成功返回 `200 {"report":{...},"quota":{...}}`。额度耗尽返回 `429 quota_exhausted`；上游失败返回 `502 upstream_failed` 且不扣次数；其他错误包括 `400`（请求无效）、`413`（请求体超过 64 KiB）、`429 rate_limited` 和 `503 not_configured`。
+成功返回 `200 {"report":{...},"quota":{...}}`。报告包含 `score/summary/strengths/issues/drills/disclaimer`，其中 `issues` 为 V2 短句结构：`title`（部位或要点）、`problem`（一句问题）、`fix`（一句纠正建议）、`detail`（合并说明，兼容旧版）、`joints`（重点关节名，供界面圈出）和 `timeMs`；模型只返回旧版 `detail` 时服务端会自动拆分。额度耗尽返回 `429 quota_exhausted`；上游失败返回 `502 upstream_failed` 且不扣次数；其他错误包括 `400`（请求无效）、`413`（请求体超过 64 KiB）、`429 rate_limited` 和 `503 not_configured`。每次成功调用会在服务日志中记录字符数与上游返回的 `usage`（若上游提供），用于核算成本，不记录测量文本原文。
 
 ```sh
 curl -sS -X POST 'https://YOUR_HOST/v1/coach' \
@@ -84,6 +84,6 @@ curl -sS -X POST 'https://YOUR_HOST/v1/coach' \
 
 ## 额度身份、隐私与后续工作
 
-当前 App 首次启动生成随机安装 UUID；服务端只保存该 UUID 的 SHA-256 截断哈希，不保存原始设备标识。卸载重装、清除 App 数据或更换设备可能重新获得匿名额度，因此这不是防刷或账号级权益系统。公开运营前应增加服务端滥用防护；如需绑定华为账号，应在服务端验证可信的账号凭据后使用稳定账号身份，而不是信任客户端任意传来的 openid。付费权益也应由服务端校验订单后授权，不能靠客户端自报。
+当前 App 首次启动生成随机安装 UUID；服务端只保存该 UUID 的 SHA-256 截断哈希，不保存原始设备标识。卸载重装、清除 App 数据或更换设备可能重新获得匿名额度，因此这不是防刷或账号级权益系统。公开运营前应增加服务端滥用防护。
 
-App 在本地处理视频，只向模型中转服务发送骨骼测量文本和动作信息。正式上线仍需补齐隐私政策、账号与额度规则说明、数据留存策略及应用市场要求。
+App 在本地处理视频，只向模型中转服务发送骨骼测量文本和动作信息。正式上线仍需补齐隐私政策、额度规则说明、数据留存策略及应用市场要求。

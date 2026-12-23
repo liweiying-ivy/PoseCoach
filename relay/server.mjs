@@ -16,8 +16,28 @@ import { pathToFileURL } from 'node:url';
 
 export const DEFAULT_UPSTREAM_BASE_URL = 'https://qweapi.com/v1';
 export const DEFAULT_UPSTREAM_MODEL = 'gpt-5.6-sol';
-export const DEFAULT_DAILY_FREE_LIMIT = 1;
+export const DEFAULT_DAILY_FREE_LIMIT = 5;
 export const DEFAULT_UPSTREAM_TIMEOUT_MS = 90000;
+
+export const JOINT_NAMES = [
+  '鼻子', '左眼', '右眼', '左耳', '右耳',
+  '左肩', '右肩', '左肘', '右肘', '左腕', '右腕',
+  '左髋', '右髋', '左膝', '右膝', '左踝', '右踝',
+  '躯干'
+];
+
+const JOINT_ALIASES = new Map([
+  ['双膝', ['左膝', '右膝']],
+  ['膝盖', ['左膝', '右膝']],
+  ['双肘', ['左肘', '右肘']],
+  ['手肘', ['左肘', '右肘']],
+  ['双肩', ['左肩', '右肩']],
+  ['双髋', ['左髋', '右髋']],
+  ['双踝', ['左踝', '右踝']],
+  ['双腕', ['左腕', '右腕']],
+  ['腰', ['躯干']],
+  ['脊柱', ['躯干']]
+]);
 
 export const SYSTEM_PROMPT = `你是一名运动姿态教练，服务对象是业余爱好者。
 你会收到一份由程序测量得到的数据：视频抽帧后用设备端骨骼点检测算出的二维关节角度、动作事件和提示。
@@ -25,12 +45,61 @@ export const SYSTEM_PROMPT = `你是一名运动姿态教练，服务对象是�
 1. 只能依据给出的数据下结论，不允许编造数据里没有的测量值、挥杆阶段、球速或击球结果。
 2. 这些角度是单目画面里的二维夹角，会受拍摄角度影响。结论要写成“从画面看”，不要说成三维测量。
 3. 数据不足或人体检出率低时，要明确说无法判断，并把分数压到 60 以下。
-4. 用口语化的中文，先说问题，再说为什么重要，最后给一个能马上执行的练习。
-5. 只输出 JSON，不要输出其他文字。`;
+4. 面向手机一眼看完：每次只讲最重要的一处问题，按重要程度排序；problem 用一句短句说清哪里不对，fix 用一句短句说清下一次怎么做，不写长段落。
+5. joints 填写画面中需要重点关注的关节，供界面圈出；没有明确部位时给空数组。
+6. 只输出 JSON，不要输出其他文字。`;
 
 export const SCHEMA_HINT = `输出 JSON 对象，字段如下：
-{"score": 0到100的整数, "summary": "两句话总结", "strengths": ["做得好的点"], "issues": [{"title": "问题", "detail": "依据哪个数据、为什么重要、怎么改", "timeMs": 对应的毫秒时间或-1}], "drills": ["具体练习"], "disclaimer": "一句测量局限性说明"}
-issues 最多 4 条，drills 最多 3 条。`;
+{"score": 0到100的整数, "summary": "一句总结，不超过30字", "strengths": ["最多2条，每条不超过20字"], "issues": [{"title": "部位或要点，6字以内", "problem": "一句问题，不超过30字", "fix": "一句纠正建议，不超过30字", "detail": "把问题和建议合并成两句，供详情展示", "joints": ["左膝"], "timeMs": 对应的毫秒时间或-1}], "drills": ["最多1条具体练习，不超过40字"], "disclaimer": "一句测量局限性说明"}
+issues 最多 3 条，按重要程度排序。joints 只能从这些名称里选，最多 3 个：鼻子、左眼、右眼、左耳、右耳、左肩、右肩、左肘、右肘、左腕、右腕、左髋、右髋、左膝、右膝、左踝、右踝、躯干。`;
+
+function clipText(value, maxLength) {
+  const text = String(value || '').trim();
+  return text.length > maxLength ? text.slice(0, maxLength) : text;
+}
+
+/** 把旧版大模型常见的“问题。建议。”合并句拆成两句，用于兼容只返回 detail 的模型。 */
+export function splitIssueDetail(detail) {
+  const text = clipText(detail, 400);
+  if (!text) {
+    return { problem: '', fix: '' };
+  }
+  const match = text.match(/^([^。！？!?]+[。！？!?]?)([\s\S]*)$/);
+  if (!match) {
+    return { problem: text, fix: '' };
+  }
+  const first = match[1].trim();
+  const rest = match[2].trim();
+  if (rest) {
+    return { problem: first, fix: rest };
+  }
+  const idx = text.indexOf('，');
+  if (idx > 0 && idx < text.length - 1) {
+    return { problem: text.slice(0, idx + 1), fix: text.slice(idx + 1) };
+  }
+  return { problem: text, fix: '' };
+}
+
+/** 规范化模型返回的关节名，过滤未知名称并按别名展开。 */
+export function normalizeJoints(raw) {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const out = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') {
+      continue;
+    }
+    const name = item.trim();
+    const expanded = JOINT_NAMES.includes(name) ? [name] : (JOINT_ALIASES.get(name) || []);
+    for (const joint of expanded) {
+      if (!out.includes(joint) && out.length < 3) {
+        out.push(joint);
+      }
+    }
+  }
+  return out;
+}
 
 /** 免费额度按北京时间（UTC+8）的自然日重置。 */
 export function todayBeijing(nowMs = Date.now()) {
@@ -64,19 +133,39 @@ export function parseReport(text) {
     if (!item || typeof item !== 'object') {
       continue;
     }
-    if (typeof item.title !== 'string' || typeof item.detail !== 'string') {
+    const title = typeof item.title === 'string' ? clipText(item.title, 40) : '';
+    if (!title) {
       continue;
     }
+    const rawDetail = typeof item.detail === 'string' ? clipText(item.detail, 400) : '';
+    let problem = typeof item.problem === 'string' ? clipText(item.problem, 120) : '';
+    let fix = typeof item.fix === 'string' ? clipText(item.fix, 120) : '';
+    if (!problem && !fix) {
+      if (!rawDetail) {
+        continue;
+      }
+      const split = splitIssueDetail(rawDetail);
+      problem = clipText(split.problem, 120);
+      fix = clipText(split.fix, 120);
+    }
+    const detail = rawDetail || clipText([problem, fix].filter(Boolean).join(' '), 400);
     const timeMs = typeof item.timeMs === 'number' && Number.isFinite(item.timeMs) ? item.timeMs : -1;
-    issues.push({ title: item.title, detail: item.detail, timeMs });
+    issues.push({
+      title,
+      problem,
+      fix,
+      detail,
+      joints: normalizeJoints(item.joints),
+      timeMs
+    });
   }
   return {
     score: Math.max(0, Math.min(100, Math.round(obj.score))),
-    summary: obj.summary,
-    strengths: Array.isArray(obj.strengths) ? obj.strengths.filter((x) => typeof x === 'string') : [],
+    summary: clipText(obj.summary, 200),
+    strengths: Array.isArray(obj.strengths) ? obj.strengths.filter((x) => typeof x === 'string').map((x) => clipText(x, 80)).slice(0, 3) : [],
     issues: issues.slice(0, 4),
-    drills: Array.isArray(obj.drills) ? obj.drills.filter((x) => typeof x === 'string').slice(0, 3) : [],
-    disclaimer: typeof obj.disclaimer === 'string' ? obj.disclaimer : ''
+    drills: Array.isArray(obj.drills) ? obj.drills.filter((x) => typeof x === 'string').map((x) => clipText(x, 120)).slice(0, 3) : [],
+    disclaimer: typeof obj.disclaimer === 'string' ? clipText(obj.disclaimer, 200) : ''
   };
 }
 
@@ -291,6 +380,8 @@ export function createRelayServer(options = {}) {
 
   async function callUpstream({ sport, action, metricsText }) {
     const url = `${config.upstreamBaseUrl}/chat/completions`;
+    const userContent = `${metricsText}\n\n${SCHEMA_HINT}`;
+    const promptChars = SYSTEM_PROMPT.length + userContent.length;
     let response;
     try {
       const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
@@ -306,7 +397,7 @@ export function createRelayServer(options = {}) {
           model: config.upstreamModel,
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
-            { role: 'user', content: `${metricsText}\n\n${SCHEMA_HINT}` }
+            { role: 'user', content: userContent }
           ]
         }),
         signal
@@ -334,11 +425,32 @@ export function createRelayServer(options = {}) {
     const content = payload && payload.choices && payload.choices[0] && payload.choices[0].message
       ? payload.choices[0].message.content
       : '';
-    const report = parseReport(typeof content === 'string' ? content : '');
+    const replyText = typeof content === 'string' ? content : '';
+    const report = parseReport(replyText);
     if (!report) {
       return { ok: false, upstreamStatus: response.status, message: '模型没有返回可解析的 JSON' };
     }
-    return { ok: true, upstreamStatus: response.status, report, model: payload.model || config.upstreamModel, sport, action };
+    // 记录上游返回的 token 用量（若上游未返回则为 null），用于核算每次分析的真实成本。
+    let usage = null;
+    if (payload && payload.usage && typeof payload.usage === 'object') {
+      const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+      usage = {
+        promptTokens: num(payload.usage.prompt_tokens),
+        completionTokens: num(payload.usage.completion_tokens),
+        totalTokens: num(payload.usage.total_tokens)
+      };
+    }
+    return {
+      ok: true,
+      upstreamStatus: response.status,
+      report,
+      model: payload.model || config.upstreamModel,
+      sport,
+      action,
+      usage,
+      promptChars,
+      replyChars: replyText.length
+    };
   }
 
   const server = http.createServer(async (req, res) => {
@@ -440,7 +552,10 @@ export function createRelayServer(options = {}) {
         return {
           status: 200,
           body: { report: upstream.report, quota: after },
-          upstreamStatus: upstream.upstreamStatus
+          upstreamStatus: upstream.upstreamStatus,
+          usage: upstream.usage,
+          promptChars: upstream.promptChars,
+          replyChars: upstream.replyChars
         };
       });
       logRequest({
@@ -450,7 +565,10 @@ export function createRelayServer(options = {}) {
         ms: config.now() - startedAt,
         user: identity.identity.slice(0, 8),
         sport,
-        action
+        action,
+        promptChars: result.promptChars,
+        replyChars: result.replyChars,
+        usage: result.usage
       });
       sendJson(res, result.status, result.body);
     } catch (e) {

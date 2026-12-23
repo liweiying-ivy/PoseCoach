@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="430" height="900" viewBox="0 0 430 900">
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f7f8f5"/><stop offset="1" stop-color="#eef2ed"/></linearGradient>
+ <linearGradient id="photo" x2="0" y2="1"><stop stop-color="#bdd6cb"/><stop offset=".52" stop-color="#e3d7b7"/><stop offset=".53" stop-color="#71905e"/><stop offset="1" stop-color="#314c3d"/></linearGradient>
+ <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="7" stdDeviation="13" flood-color="#193628" flood-opacity=".09"/></filter>
+</defs>
+<rect width="430" height="900" fill="url(#bg)"/>
+<g font-family="Arial,'Noto Sans CJK SC',sans-serif">
+ <text x="28" y="49" font-size="25" fill="#283b30">‹</text><text x="58" y="47" font-size="14" fill="#66746b">高尔夫  /  全挥杆</text>
+ <text x="28" y="111" font-size="31" font-weight="700" fill="#1e2d24">动作诊断</text>
+ <text x="29" y="137" font-size="12" fill="#89928b">纠正练习 · 本次分析</text>
+ <circle cx="363" cy="96" r="35" fill="#e4f1e7"/><text x="363" y="102" font-size="25" font-weight="700" text-anchor="middle" fill="#287a4b">82</text><text x="363" y="119" font-size="9" text-anchor="middle" fill="#64836f">动作分</text>
+ <!-- Visual keyframe illustration -->
+ <g filter="url(#shadow)"><rect x="22" y="161" width="386" height="346" rx="23" fill="url(#photo)"/></g>
+ <circle cx="359" cy="204" r="28" fill="#ffffff" opacity=".12"/><circle cx="83" cy="216" r="43" fill="#ffffff" opacity=".10"/>
+ <path d="M22 358 Q104 332 205 358 T408 351 V484 Q300 520 180 478 T22 491Z" fill="#638457" opacity=".7"/>
+ <path d="M22 414 Q135 392 245 416 T408 405 V507 H22Z" fill="#3f654c" opacity=".8"/>
+ <!-- golfer silhouette -->
+ <circle cx="214" cy="224" r="17" fill="#24352e"/><path d="M198 244 Q212 237 228 247 L239 308 L194 309Z" fill="#f4f4eb"/>
+ <path d="M201 252 L177 286 L155 300" fill="none" stroke="#29372f" stroke-width="12" stroke-linecap="round"/><path d="M224 252 L248 274 L267 253" fill="none" stroke="#29372f" stroke-width="12" stroke-linecap="round"/>
+ <path d="M200 301 L190 365 L174 433" fill="none" stroke="#27362e" stroke-width="15" stroke-linecap="round"/><path d="M230 302 L241 361 L224 427" fill="none" stroke="#27362e" stroke-width="15" stroke-linecap="round"/>
+ <path d="M267 253 L285 194" stroke="#e9e1c9" stroke-width="4"/><path d="M278 196 L296 183" stroke="#e9e1c9" stroke-width="3"/>
+ <!-- colored pose skeleton -->
+ <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M213 243 L203 266 L179 285 L157 299 M203 266 L224 278 L248 274 L267 253" stroke="#40c9ed" stroke-width="4"/>
+  <path d="M203 266 L225 267 L231 302 L201 303 M225 267 L201 303" stroke="#55df91" stroke-width="4"/>
+  <path d="M201 303 L190 365 L174 433 M231 302 L241 361 L224 427" stroke="#ff9d51" stroke-width="4"/>
+  <path d="M199 224 L213 243" stroke="#55df91" stroke-width="3"/>
+ </g>
+ <g fill="#fff" stroke="#40c9ed" stroke-width="3"><circle cx="203" cy="266" r="4"/><circle cx="179" cy="285" r="4"/><circle cx="157" cy="299" r="4"/><circle cx="224" cy="278" r="4"/><circle cx="248" cy="274" r="4"/><circle cx="267" cy="253" r="4"/></g>
+ <g fill="#fff" stroke="#ff9d51" stroke-width="3"><circle cx="190" cy="365" r="4"/><circle cx="174" cy="433" r="4"/><circle cx="241" cy="361" r="4"/><circle cx="224" cy="427" r="4"/></g>
+ <circle cx="241" cy="361" r="17" fill="#ff4d43" opacity=".20"/><circle cx="241" cy="361" r="12" fill="none" stroke="#ff4d43" stroke-width="3"/><circle cx="241" cy="361" r="3" fill="#fff"/>
+ <rect x="36" y="177" width="91" height="28" rx="14" fill="#19271f" opacity=".72"/><text x="81" y="196" font-size="12" text-anchor="middle" fill="#fff">重点：右膝</text>
+ <rect x="307" y="463" width="84" height="27" rx="13" fill="#17221c" opacity=".55"/><text x="349" y="481" font-size="11" text-anchor="middle" fill="#fff">关键帧  0:04</text>
+ <!-- correction card -->
+ <rect x="22" y="526" width="386" height="244" rx="22" fill="#fff" filter="url(#shadow)"/>
+ <circle cx="53" cy="563" r="15" fill="#367d50"/><text x="53" y="568" font-size="11" font-weight="700" text-anchor="middle" fill="#fff">01</text>
+ <text x="79" y="569" font-size="18" font-weight="700" fill="#27332b">右膝内扣</text><text x="382" y="566" font-size="12" text-anchor="end" fill="#8b948d">0:04</text>
+ <rect x="41" y="592" width="42" height="24" rx="7" fill="#fff0ed"/><text x="62" y="608" font-size="11" text-anchor="middle" fill="#d05c4e">问题</text>
+ <text x="96" y="609" font-size="14" fill="#39453d">下杆时右膝向内偏移</text>
+ <line x1="41" y1="630" x2="389" y2="630" stroke="#f0f1ee"/>
+ <rect x="41" y="648" width="42" height="24" rx="7" fill="#eaf5ed"/><text x="62" y="664" font-size="11" text-anchor="middle" fill="#31794d">建议</text>
+ <text x="96" y="665" font-size="14" fill="#39453d">保持膝盖朝脚尖方向</text>
+ <text x="42" y="712" font-size="12" fill="#89928b">练习提示</text><text x="42" y="740" font-size="13" fill="#647168">慢速下杆，感受双膝稳定并对准脚尖。</text>
+ <rect x="22" y="791" width="386" height="58" rx="16" fill="#e8eee9"/><circle cx="52" cy="820" r="12" fill="#fff"/><path d="M48 820h8m-4-4v8" stroke="#678271" stroke-width="1.5"/><text x="76" y="825" font-size="13" fill="#627269">查看完整视频</text><text x="383" y="825" font-size="18" text-anchor="end" fill="#819087">›</text>
+ <text x="215" y="879" font-size="11" text-anchor="middle" fill="#9aa39c">V2.0 界面示意 · 非真机截图</text>
+</g></svg>

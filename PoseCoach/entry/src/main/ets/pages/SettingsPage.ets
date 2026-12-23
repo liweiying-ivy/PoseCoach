@@ -23,7 +23,7 @@ struct SettingsPage {
   @State model: string = '';
   @State showKey: boolean = false;
   @State theme: ThemeMode = 'system';
-  @State freeRemaining: number = 1;
+  @State freeRemaining: number = 5;
 
   aboutToAppear(): void {
     this.load();
@@ -78,7 +78,7 @@ struct SettingsPage {
           Text('教练模型').fontSize(13).fontColor($r('app.color.text_secondary')).width('100%').margin({ top: 18, bottom: 8 })
 
           Text(this.apiKey.trim().length > 0 ? '当前使用你自己的教练接口，不限次数。' :
-            `当前使用内置教练：每天免费 1 个视频，今日还剩 ${this.freeRemaining} 次。填写自己的 API Key 后改用你的接口，不限次数。`)
+            `内置教练：每天免费 5 次，今日还剩 ${this.freeRemaining} 次。`)
             .fontSize(12).fontColor(this.apiKey.trim().length > 0 ? $r('app.color.accent') : $r('app.color.warn'))
             .width('100%').padding(10).backgroundColor(this.apiKey.trim().length > 0 ? $r('app.color.accent_sub') : $r('app.color.warn_bg'))
             .borderRadius(10).margin({ bottom: 14 }).lineHeight(18)
@@ -105,7 +105,7 @@ struct SettingsPage {
               .onClick(() => { this.showKey = !this.showKey; })
           }.width('100%').margin({ top: 6 })
 
-          Text('Key 只保存在本机，分析时随请求发送到上面的接口地址。不填 Key 时使用应用内置的教练接口，每天可免费分析 1 个视频；填写自己的 Key 后使用你的接口，不限次数。测量在设备上完成，发送出去的只有关节角度等数字，不含视频画面。')
+          Text('自填 Key 保存在本机，并发送到你填写的接口。内置教练每天免费 5 次。视频和骨骼点只在本机处理，发送给教练的只有动作与测量数字。')
             .fontSize(12).fontColor($r('app.color.text_muted')).width('100%').margin({ top: 10 }).lineHeight(18)
 
           Button('保存').width('100%').height(48).margin({ top: 24 })
